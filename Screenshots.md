@@ -14,7 +14,7 @@ Each screenshot opens in the editor in a new tab next to the page you captured.
 
 **Selected area** dims the page and shows "Drag to select an area · Esc to cancel". The size of the selection shows in pixels as you drag. A click or a drag under 5 px starts over, and Escape cancels without taking a screenshot.
 
-**Full page** scrolls the page one screen at a time and captures each step. The toolbar badge shows progress, such as `3/8`. From the second step on, it hides fixed and sticky elements so headers don't repeat down the image. When it's done, it puts those elements back and scrolls the page to where you were. Chrome allows two captures a second, so a long page takes a while. The code is `captureFullPage` in [`screenshot.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/screenshot.ts).
+**Full page** scrolls the page one screen at a time and captures each step. The toolbar badge shows progress, such as `3/8`. From the second step on, it hides fixed and sticky elements so headers don't repeat down the image. When it's done, it puts those elements back and scrolls the page to where you were. Chrome allows two captures a second, so a long page takes a while. Firefox has no such limit, but Screen Tools waits the same gap there. The code is `captureFullPage` in [`screenshot.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/screenshot.ts).
 
 ## Resolution
 
@@ -54,19 +54,21 @@ The editor exports in three ways:
 
 - **Download** saves the image to your downloads folder in the format picked next to it, PNG or JPG. The name is `screenshot-YYYY-MM-DD-HHMMSS.png` (or `.jpg`) from when you took it. JPG uses 92% quality.
 - **Copy** puts the image on the clipboard as a PNG, whatever format is picked. If the copy fails, download it instead.
-- The thumbnails on the **Screenshots** page have **Copy**, **Download** and **Delete** buttons that show on hover.
+- **Upload** sends the image to Google Drive, Dropbox or your own upload server, in the format picked, with the same name a download gets. It shows once you've connected one in [[Settings]]. Uploads of the screenshot are listed under **Uploads** below the image, with their links and status. See [[Uploading]].
+
+The thumbnails on the **Screenshots** page have **Copy**, **Download**, **Upload** and **Delete** buttons that show on hover. **Upload** shows only once something is connected.
 
 The format you pick is remembered, and it's the same setting as **Download format** in [[Settings]].
 
-Downloading or copying stores the edited image in place of the screenshot and marks it saved. Screen Tools keeps the original capture, so **Revert to original** shows in the toolbar once a screenshot has been edited and saved. Revert discards every edit.
+Downloading, copying or uploading stores the edited image in place of the screenshot and marks it saved. Screen Tools keeps the original capture, so **Revert to original** shows in the toolbar once a screenshot has been edited and saved. Revert discards every edit.
 
 ## Screenshot history
 
-The **Screenshots** page lists the 10 most recent screenshots, newest first, with the page title, date and size. Taking an 11th deletes the oldest, whether you saved it or not, so download the ones you want to keep. Deleting a screenshot removes it from the list, and copies in your downloads folder stay. The limit is `MAX_SCREENSHOTS` in [`db.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/db.ts).
+The **Screenshots** page lists the 10 most recent screenshots, newest first, with the page title, date and size. Taking an 11th deletes the oldest, whether you saved it or not, so download the ones you want to keep. Deleting a screenshot removes it and its upload list from Screenshots. Copies in your downloads folder and files you uploaded stay. The limit is `MAX_SCREENSHOTS` in [`db.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/db.ts).
 
 ## Limitations
 
-- **Blocked pages.** Chrome doesn't let extensions capture its own pages (`chrome://` pages, including the new tab page) or the Chrome Web Store, and some other pages are blocked too. Screen Tools shows a "Can't capture this page" notification. Try another tab.
+- **Blocked pages.** Chrome doesn't let extensions capture its own pages (`chrome://` pages, including the new tab page) or the Chrome Web Store. Firefox blocks its own pages (`about:` pages), addons.mozilla.org and reader view. Some other pages are blocked too. Screen Tools shows a "Can't capture this page" notification. Try another tab. See [[Firefox]] for the other differences there.
 - **Pages that scroll an inner panel.** Full page scrolls the window. Pages that keep the window still and scroll a panel inside it, such as Gmail and many web apps, capture only what's visible.
 - **Very long pages.** Full page stops after 100 screens, about a minute of scrolling. If the stitched image would be bigger than a canvas allows, about 32,767 px a side or 268 million pixels, Screen Tools shrinks the whole image to fit.
 - **Content that changes as you scroll.** Full page captures each screen as it is at that moment. Lazy-loaded images, animations and elements that move on scroll can look different between steps.

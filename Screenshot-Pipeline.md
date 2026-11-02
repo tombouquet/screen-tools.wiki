@@ -1,4 +1,4 @@
-This page follows a screenshot from the popup button to the annotated image you download or copy: the three capture modes, the full-page scroll-and-stitch, storage, and the editor. Read it before changing [`screenshot.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/screenshot.ts), [`page-scripts.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/page-scripts.ts), [`annotate.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/annotate.ts) or [`screenshot-editor.tsx`](https://github.com/tombouquet/screen-tools/blob/main/src/components/screenshot-editor.tsx). The [[Architecture]] page covers the messages between the popup and the background worker. The [[Screenshots]] page describes the same features from the user's side.
+This page follows a screenshot from the popup button to the annotated image you download, copy or upload: the three capture modes, the full-page scroll-and-stitch, storage, and the editor. Read it before changing [`screenshot.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/screenshot.ts), [`page-scripts.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/page-scripts.ts), [`annotate.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/annotate.ts) or [`screenshot-editor.tsx`](https://github.com/tombouquet/screen-tools/blob/main/src/components/screenshot-editor.tsx). The [[Architecture]] page covers the messages between the popup and the background worker, and the [[Upload Pipeline]] page covers uploads. The [[Screenshots]] page describes the same features from the user's side.
 
 ## Stages
 
@@ -14,15 +14,15 @@ Capturing runs in the background worker because the popup closes itself straight
 
 ## Tab access
 
-Screen Tools has no host permissions. Clicking the toolbar popup grants `activeTab` for the current tab, which allows `chrome.tabs.captureVisibleTab` and `chrome.scripting.executeScript` on that tab. Chrome refuses both on its own pages, the Chrome Web Store and some others.
+Screen Tools has no host permissions at install. Clicking the toolbar popup grants `activeTab` for the current tab, which allows `browser.tabs.captureVisibleTab` and `browser.scripting.executeScript` on that tab. The same works in Chrome and Firefox. Chrome refuses both on its own pages, the Chrome Web Store and some others. Firefox refuses them on `about:` pages, addons.mozilla.org, reader view and some others.
 
-When a capture fails, `takeScreenshot` shows a notification titled "Can't capture this page". `isBlockedPage` matches the error messages Chrome gives for pages extensions can't touch, and logs those with `console.warn`, so they don't appear as extension errors on `chrome://extensions`. Any other error goes to `console.error`.
+When a capture fails, `takeScreenshot` shows a notification titled "Can't capture this page", with the browser's own wording from `platform.copy.blockedScreenshotMessage`. `isBlockedPage` matches the error messages either browser gives for pages extensions can't touch, including Firefox's "Missing host permission for the tab" and "Missing activeTab permission". It logs those with `console.warn`, so they don't appear as extension errors on Chrome's extensions page. Any other error goes to `console.error`.
 
 ## Capture modes
 
 ### Visible area
 
-`captureVisible` calls `chrome.tabs.captureVisibleTab` for the window as PNG and converts the data URL to a blob. The other two modes build on this call.
+`captureVisible` calls `browser.tabs.captureVisibleTab` for the window as PNG and converts the data URL to a blob. The other two modes build on this call.
 
 ### Selected area
 
@@ -51,14 +51,14 @@ The stitch runs as follows:
 1. `preparePage` measures the page. The step count is the page height divided by the viewport height, rounded up and capped at 100 steps (about a minute of scrolling).
 2. Each step sets the toolbar badge to `<step>/<count>` and scrolls to the next viewport. The last step is clamped to the bottom of the page.
 3. Before the second capture, `hideFixedElements` hides fixed and sticky elements, so a sticky header appears once at the top instead of in every slice.
-4. Captures are spaced at least 550 ms apart, because Chrome allows two `captureVisibleTab` calls a second.
+4. Captures are spaced at least 550 ms apart, because Chrome allows two `captureVisibleTab` calls a second. Firefox has no such limit, and keeps the same gap.
 5. The first capture sizes the canvas: the capture's width by the page height, both in captured pixels. If that would break a canvas limit (32 767 px a side or about 268 million pixels), the whole image is scaled down to fit.
 6. Each capture is drawn at the position `scrollPage` reported, so the browser's clamping on the last step doesn't misplace it.
 7. A `finally` block runs `restorePage` and clears the badge, whether the capture succeeded or failed.
 
 #### Injected functions
 
-`chrome.scripting.executeScript({ func })` sends each function's source text to the page, so the functions in `page-scripts.ts` can't import anything or use anything outside their own body. A change that adds an import or a module-level constant to one of them breaks it at run time in the page, not at build time.
+`browser.scripting.executeScript({ func })` sends each function's source text to the page, so the functions in `page-scripts.ts` can't import anything or use anything outside their own body. A change that adds an import or a module-level constant to one of them breaks it at run time in the page, not at build time.
 
 ## Storage
 
@@ -67,9 +67,9 @@ The stitch runs as follows:
 - `blob` holds the image with any edits flattened in.
 - `original` holds the image as captured, so you can revert.
 
-Both are PNG. The row also holds the width and height, the page title and URL, and two flags: `edited` once annotated or cropped, and `saved` once downloaded or copied. `addScreenshot` deletes the oldest rows beyond the latest 10 (`MAX_SCREENSHOTS`).
+Both are PNG. The row also holds the width and height, the page title and URL, and two flags: `edited` once annotated or cropped, and `saved` once downloaded or copied. `addScreenshot` deletes the oldest rows beyond the latest 10 (`MAX_SCREENSHOTS`). Deleting a screenshot also deletes its upload rows.
 
-The Screenshots list ([`screenshots.tsx`](https://github.com/tombouquet/screen-tools/blob/main/src/pages/screenshots.tsx)) can download or copy a stored screenshot without opening the editor. A JPG download is re-encoded from the stored PNG at quality 0.92.
+The Screenshots list ([`screenshots.tsx`](https://github.com/tombouquet/screen-tools/blob/main/src/pages/screenshots.tsx)) can download or copy a stored screenshot without opening the editor, and upload it when a service is connected. A JPG download or upload is re-encoded from the stored PNG at quality 0.92.
 
 ## Annotation model
 
@@ -99,7 +99,7 @@ Pointer positions are converted to image pixels from the canvas's on-screen size
 
 The text tool opens an input over the canvas where you clicked, styled to match the final text. Enter or clicking away commits the text, and Escape drops it.
 
-⌘Z or Ctrl+Z undoes, and ⇧⌘Z, Ctrl+Shift+Z, ⌘Y or Ctrl+Y redoes, unless focus is in a text field. While there are unsaved edits, Chrome asks before you close the tab.
+⌘Z or Ctrl+Z undoes, and ⇧⌘Z, Ctrl+Shift+Z, ⌘Y or Ctrl+Y redoes, unless focus is in a text field. While there are unsaved edits, the browser asks before you close the tab.
 
 ### Display size
 
@@ -109,5 +109,6 @@ The text tool opens an input over the canvas where you clicked, styled to match 
 
 - **Download** flattens the edits in the chosen format (PNG, or JPG at quality 0.92) and saves it with a name like `screenshot-<yyyy>-<mm>-<dd>-<hhmmss>.png`. The format choice is stored as the `imageFormat` setting.
 - **Copy** writes a flattened PNG to the clipboard. The editor passes the unresolved `flatten` promise to `ClipboardItem`, which keeps the click's user activation while the image encodes.
-- After either, the editor stores a flattened PNG back in the row's `blob` and sets `saved`, plus `edited` if there are shapes or a crop. The editor keeps drawing on the image it loaded, so further edits stack on the same `Doc` history.
+- **Upload** appears once a service or upload server is connected. It opens `UploadDialog` from [`upload-dialog.tsx`](https://github.com/tombouquet/screen-tools/blob/main/src/components/upload-dialog.tsx), which flattens the edits in the `imageFormat` format and uploads them. The screenshot's uploads are listed under the editor. See [[Upload Pipeline]].
+- After any of these, the editor stores a flattened PNG back in the row's `blob` and sets `saved`, plus `edited` if there are shapes or a crop. The editor keeps drawing on the image it loaded, so further edits stack on the same `Doc` history.
 - **Revert to original** appears once a screenshot is edited. It copies `original` back into `blob`, clears `edited`, and remounts the editor with an empty history.

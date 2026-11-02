@@ -19,7 +19,7 @@ Both scripts use Playwright, which is a dev dependency. On a new machine, the fi
 
 ## Capture stage
 
-The capture script calls WXT's `build` API, then starts Chromium with `.output/chrome-mv3` loaded through `--load-extension` and opens the extension's own pages (`app.html#/…` and `popup.html`). The script tests the real extension rather than a dev server with stubbed `chrome.*` APIs. Every `chrome.*` call works as it does for a user, and no capture code goes into `src/`.
+The capture script calls WXT's `build` API for the Chrome build, then starts Chromium with `.output/chrome-mv3` loaded through `--load-extension` and opens the extension's own pages (`app.html#/…` and `popup.html`). The script tests the real extension rather than a dev server with stubbed extension APIs. Every `browser.*` call works as it does for a user, and no capture code goes into `src/`. The scripts only cover Chrome: nothing builds or captures the Firefox add-on, so there are no addons.mozilla.org images.
 
 Before capturing, the script's `seed` function writes the sample data straight into the extension's IndexedDB and `localStorage`:
 
@@ -27,7 +27,7 @@ Before capturing, the script's `seed` function writes the sample data straight i
 - **Recordings.** The script records an 8-second WebM of a pointer moving over the dashboard and stores it as 5 recordings with different dates and saved states. One has no duration, so Latest videos shows it as interrupted and recovered.
 - **Settings.** The Record page shows Screen + camera and System + mic picked.
 
-`seed` writes rows in the schema of [`src/lib/db.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/db.ts). When that schema changes, update `seed` in the same pull request, or the captures show empty or broken views.
+`seed` writes rows in the schema of [`src/lib/db.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/db.ts). It opens the database itself, with its own version number and stores, so those have to match `db.ts` too. When that schema changes, update `seed` in the same pull request, or the captures show empty or broken views. The seed writes no thumbnails: Latest videos makes them when it opens, as it does for a user.
 
 Each view is an entry in the `SHOTS` array: a file name, the page to open, a `ready` locator to wait for, and optional `prepare` and `element` fields. The guide's [Adding a screenshot](https://github.com/tombouquet/screen-tools/blob/main/docs/guides/listing-screenshots.md#adding-a-screenshot) section explains those fields and the workarounds in the editor shot.
 

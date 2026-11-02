@@ -12,7 +12,9 @@ Chrome doesn't update unpacked extensions. Download the new zip, unzip it over y
 
 ### My settings, videos and screenshots disappeared after an update
 
-Chrome ties an unpacked extension's storage to its ID, and the ID comes from the folder you load it from. Loading a new version from a different folder installs a second copy with empty storage. Update in place: unzip over the folder you first loaded.
+Chrome ties an unpacked extension's storage to its ID. Up to v1.5.0, the ID comes from the folder you load it from, so loading a new version from a different folder installs a second copy with empty storage. Update in place: unzip over the folder you first loaded.
+
+Releases after v1.5.0 pin the ID in the manifest, so the folder no longer matters. The first update from v1.5.0 or earlier to one of those changes the ID once, and starts with empty storage. See [[Installation and Updating]].
 
 ### The home page opens after every update
 
@@ -54,7 +56,7 @@ Open **Latest videos**. Screen Tools saves the recording every 5 seconds as you 
 
 ### I can't skip around in an old WebM recording
 
-Chrome's recorder writes WebM files with no duration, so players can't seek them. Recordings made with **Optimize video** on, the default, have the duration written in. For older files, open the **Player** page, drop the file on it, click **Make seekable**, and save the fixed copy. A WebM recording still in **Latest videos** has the same button.
+Chrome's recorder writes WebM files with no duration, so other players can't seek them. Screen Tools' own player works the length out, so you can skip around in it, but the saved file stays the same. Recordings made with **Optimize video** on, the default, have the duration written in. For older files, open the **Player** page, drop the file on it, click **Make seekable**, and save the fixed copy. A WebM recording still in **Latest videos** has the same button.
 
 ### Stopping a long recording takes a while
 
@@ -66,13 +68,13 @@ Save a smaller copy. Videos over 25 MB show **Save a smaller copy**, and the sav
 
 ### "This file can't be compressed" or "Chrome can't encode video on this computer"
 
-Chrome couldn't read the file's tracks or has no encoder for its format on this computer. Save the original instead.
+The browser couldn't read the file's tracks or has no encoder for its format on this computer. Save the original instead. In Firefox the message says "Firefox can't encode".
 
 ## Screenshots
 
 ### "Can't capture this page"
 
-Chrome blocks extensions from capturing its own pages (`chrome://` pages, including the new tab page), the Chrome Web Store and some other pages. Switch to another tab. This isn't an error in Screen Tools: it logs a warning, not an error, so nothing shows under **Errors** on `chrome://extensions`.
+Chrome blocks extensions from capturing its own pages (`chrome://` pages, including the new tab page), the Chrome Web Store and some other pages. Firefox does the same for `about:` pages, addons.mozilla.org and reader view. Switch to another tab. This isn't an error in Screen Tools: it logs a warning, not an error, so nothing shows under **Errors** on `chrome://extensions`.
 
 ### Full page captured only part of the page
 
@@ -96,11 +98,80 @@ The **Screenshots** page keeps the 10 most recent screenshots. Taking a new one 
 
 Chrome refused the clipboard write. Download the image instead.
 
+## Firefox
+
+### There's no System or System + mic audio option
+
+Firefox can't share audio from the screen, so these options only show in Chrome. Use **Mic** to record your voice. See [[Firefox]].
+
+### I can't pick a tab to record
+
+Firefox's sharing prompt offers whole screens and windows only. Share the window the tab is in instead.
+
+### Clicking Screen in the toolbar menu doesn't start recording
+
+Firefox only opens its sharing prompt after a click in the page. The recorder opens with your mode picked. Click **Start recording**, then pick what to share, and the countdown starts. **Camera** starts straight away.
+
+### Screen Tools is gone after restarting Firefox
+
+You loaded it as a temporary add-on, and Firefox removes those when it closes. Load the zip again from `about:debugging#/runtime/this-firefox`. See [[Firefox]].
+
+### Where's the Settings page in Firefox?
+
+Click **Settings** in the toolbar menu. Firefox ignores the options page setting Chrome uses, so Screen Tools also adds **Options** for Screen Tools in `about:addons`, which opens Settings in a tab.
+
+## Uploading
+
+### Google Drive or Dropbox says "Not available in this build", with no Connect button
+
+The build you installed has no OAuth app ID for that service, so it can't sign in. Release zips are built with the IDs. If you built the extension yourself, see [Cloud connections](https://github.com/tombouquet/screen-tools/blob/main/docs/guides/cloud-connections.md). Upload servers work in any build.
+
+### Nothing happened when I clicked Connect
+
+The browser asks you to allow access to the service first. If you click **Deny**, or close the sign-in window, Screen Tools stops without an error. Click **Connect** again and allow access.
+
+### Google says the app hasn't been verified
+
+Google shows this warning until it has checked the Screen Tools app's name, logo and privacy policy. Screen Tools only asks for the `drive.file` permission, so it can only see files it created. See [[Privacy]].
+
+### "Connect Google Drive again in Settings, then try again"
+
+The sign-in expired or was revoked, and Screen Tools couldn't renew it. Click **Disconnect**, then **Connect**, in [[Settings]], then retry the upload. Dropbox shows the same message with its own name.
+
+### An upload shows Interrupted
+
+The window closed while it was uploading. Click **Resume** next to it. Google Drive and Dropbox carry on from where they stopped. Upload servers send the whole file again.
+
+### "Couldn't upload to …" with a server's name
+
+The message after the colon says what went wrong. These are the upload server ones, from [`upload-server.ts`](https://github.com/tombouquet/screen-tools/blob/main/src/lib/connectors/upload-server.ts):
+
+| Message | What to do |
+| --- | --- |
+| "… refused the upload. Check its access token in Settings." | The server answered 401 or 403. The token is missing or wrong. **Remove** the server and add it again with the right token. |
+| "This file is too big for …" | The server answered 413. Save a smaller copy and upload that. |
+| "… is busy. Try again in a moment." | The server answered 429 or a 5xx. Screen Tools retried three times. Click **Retry** later. |
+| "Couldn't reach …. Check you're online and on the right network." | The server didn't answer. If it's on a private network or a VPN, connect to that first. |
+| "The upload to … was cut off. Check your connection." | Sending the file failed partway. If it fails every time, the server's storage may not allow uploads from the extension. Ask whoever runs it to check the [CORS requirement](https://github.com/tombouquet/screen-tools/blob/main/docs/guides/upload-servers.md#requirements). |
+| "… didn't send an upload URL and a public link." | The server isn't set up for Screen Tools. Its owner can check [Upload servers](https://github.com/tombouquet/screen-tools/blob/main/docs/guides/upload-servers.md). |
+
+A server can also send its own message, which shows instead of these. See [[Uploading]].
+
+### "Couldn't reach …" when adding an upload server
+
+Screen Tools checks the server answers before saving it. Check the URL, and that you're on the network the server is on.
+
+### What happens to my uploads when I disconnect?
+
+**Disconnect** deletes the stored sign-in on your computer and revokes it with Google or Dropbox. **Remove** forgets an upload server and its token. Either way, files you already uploaded stay in your Drive, your Dropbox or on the server, and share links keep working. Delete them there if you don't want them shared any more.
+
 ## General
 
 ### Does anything leave my computer?
 
-No. Screen Tools records, compresses and stores everything inside Chrome on your computer, with no account and no server. Recordings and screenshots stay in the extension's storage until you save them to your downloads folder or they're replaced by newer ones.
+Only what you upload. Screen Tools records, compresses and stores everything inside your browser on your computer, with no account and no servers of ours. Recordings and screenshots stay in the extension's storage until you save them, upload them, or they're replaced by newer ones.
+
+A file leaves your computer only when you upload it to Google Drive, Dropbox or an upload server you added, and it goes straight from your browser to that account or server. See [[Uploading]] and [[Privacy]].
 
 ### Which languages does Screen Tools support?
 
